@@ -16,9 +16,13 @@
 #include "ShaderComponent.h"
 #include "CollisionComponent.h"
 
+#include "Collision.h"
+#include "CollisionSystem.h"
+#include "PhysicsSystem.h"
+
 #include "TransformSystem.h"
 
-#include <entt/entt.hpp>
+#include <set>
 
 using namespace MATH;
 
@@ -47,10 +51,14 @@ private:
 	entt::entity luigi = entt::null;
 	float rotation = 0.0f;
 
+	std::set<std::pair<uint32_t, uint32_t>> activeContacts;
+
 public:
 
 	explicit Scene0(Renderer* renderer_);
 	virtual ~Scene0();
+
+	entt::entity CreateActor(VulkanRenderer* vRenderer, const char* meshFile, const char* texFile, Vec3 pos, float yawDeg);
 
 	virtual bool OnCreate() override;
 	virtual void OnDestroy() override;

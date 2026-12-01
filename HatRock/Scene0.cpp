@@ -14,6 +14,20 @@ Scene0::Scene0(Renderer* renderer_) :
 Scene0::~Scene0() {
 }
 
+// One function that builds a complete "actor" entity.
+entt::entity Scene0::CreateActor(VulkanRenderer* vRenderer, const char* meshFile, const char* texFile, Vec3 pos, float yawDeg) {
+	entt::entity entity = registry.create(); // Create registry of entities;
+	auto& transform = registry.emplace<TransformComponent>(entity); // Create a TransformComponent and associate it with the entity
+	transform.position = pos; // Assign the position to the TransformComponent
+	transform.rotationMatrix = MMath::rotate(yawDeg, Vec3(0.0f, 1.0f, 0.0f)); // Assign the rotation to the TransformComponent
+	registry.emplace<MeshComponent>(entity).mesh = vRenderer->LoadModelIndexed(meshFile); // Create a MeshComponent and associate it with the entity, then assign the mesh to the MeshComponent
+	auto& texture = registry.emplace<TextureComponent>(entity); // Create a TextureComponent and associate it with the entity
+	texture.texture = vRenderer->Create2DTextureImage(texFile); // Assign the texture to the TextureComponent
+	registry.emplace<ShaderComponent>(entity).descriptorSetInfo = Actor::CreateDescriptorSet(vRenderer, texture); // Create a ShaderComponent and associate it with the entity, then assign the descriptor set to the ShaderComponent
+
+	return entity; 
+}
+
 bool Scene0::OnCreate() {
 	switch (renderer->getRendererType()) {
 	case RendererType::VULKAN:
@@ -22,10 +36,8 @@ bool Scene0::OnCreate() {
 		vRenderer = dynamic_cast<VulkanRenderer*>(renderer);
 
 		VkPhysicalDeviceProperties deviceProperties;
-		vkGetPhysicalDeviceProperties(vRenderer->getPhysicalDevice(), &deviceProperties); // !!!! possibly make this a Singleton !!!!
-
+		vkGetPhysicalDeviceProperties(vRenderer->getPhysicalDevice(), &deviceProperties); // !possibly make this a Singleton !
 		uint32_t maxPushConstantSize = deviceProperties.limits.maxPushConstantsSize;
-
 		std::cout << "Max Push Constant Size: " << maxPushConstantSize << " bytes" << std::endl;
 
 		camera = new Camera();
@@ -34,52 +46,21 @@ bool Scene0::OnCreate() {
 		lights = new Lights();
 		lights->OnCreate(vRenderer);
 
-		mario = registry.create(); // EnTT's own create
-		registry.emplace<TransformComponent>(mario); // Each emplace creates a component and associates it with Mario.
-		auto& marioTransform = registry.get<TransformComponent>(mario); // Gets the component
-		marioTransform.position = Vec3(0.0f, 0.0f, 0.0f); // Assigns a position to the component
-		marioTransform.rotationMatrix = MMath::rotate(0.0f, Vec3(0.0f, 1.0f, 0.0f)); // Assigns a rotation to the component
+		mario = CreateActor(vRenderer, "./Assets/meshes/Mario.obj", "./Assets/textures/mario_fire.png", Vec3(0, 0, 0), 0.0f);
+		luigi = CreateActor(vRenderer, "./Assets/meshes/Mario.obj", "./Assets/textures/mario_mime.png", Vec3(2, 0, 0), 180.0f);
 
-		registry.emplace<MeshComponent>(mario); // Associate mesh component with Mario;
-		auto& marioMesh = registry.get<MeshComponent>(mario); // Get the mesh component
-		marioMesh.mesh = vRenderer->LoadModelIndexed("./Assets/meshes/Mario.obj"); // Assign the mesh to the component
+		// Mario: a capsule standing upright (its two end balls are 0.8 above and below the origin).
+		registry.emplace<CollisionComponent>(mario);
+		registry.get<CollisionComponent>(mario) = CollisionComponent::MakeCapsule(0.5f, Vec3(0.0f, -0.8f, 0.0f), Vec3(0.0f, 0.8f, 0.0f));
 
-		registry.emplace<TextureComponent>(mario); // Associate shader component with Mario
-		auto& marioTexture = registry.get<TextureComponent>(mario); // Get the shader component
-		marioTexture.texture = vRenderer->Create2DTextureImage("./Assets/textures/mario_fire.png"); // Assign the texture to the component
-		DescriptorSetBuilder marioDescriptorBuilder(vRenderer->getDevice()); // Create a descriptor set builder for Mario's shader component
+		// Luigi: a box (half-sizes: 0.6 wide, 1.2 tall, 0.4 deep).
+		registry.emplace<CollisionComponent>(luigi);
+		registry.get<CollisionComponent>(luigi) = CollisionComponent::MakeBox(Vec3(0.6f, 1.2f, 0.4f));
 
-		registry.emplace<ShaderComponent>(mario);
-		auto& marioShader = registry.get<ShaderComponent>(mario); // Get the shader component
-		marioDescriptorBuilder.add(0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT, 1, &marioTexture.texture); // Add the texture to the descriptor set builder
-		marioShader.descriptorSetInfo = marioDescriptorBuilder.BuildDescriptorSet(vRenderer->getNumSwapchains()); // Build the descriptor set and assign it to the shader component
-
-		//registry.emplace<PhysicsComponent>(mario);
-		//registry.emplace<CollisionComponent>(mario);
-
-		luigi = registry.create();
-
-		registry.emplace<TransformComponent>(luigi);
-		auto& luigiTransform = registry.get<TransformComponent>(luigi);
-		luigiTransform.position = Vec3(2.0f, 0.0f, 0.0f);
-		luigiTransform.rotationMatrix = MMath::rotate(180.0f, Vec3(0.0f, 1.0f, 0.0f));
-
-		registry.emplace<MeshComponent>(luigi);
-		auto& luigiMesh = registry.get<MeshComponent>(luigi);
-		luigiMesh.mesh = vRenderer->LoadModelIndexed("./Assets/meshes/Mario.obj");
-
-		registry.emplace<TextureComponent>(luigi);
-		auto& luigiTexture = registry.get<TextureComponent>(luigi);
-		luigiTexture.texture = vRenderer->Create2DTextureImage("./Assets/textures/mario_mime.png");
-		DescriptorSetBuilder luigiDescriptorBuilder(vRenderer->getDevice());
-
-		registry.emplace<ShaderComponent>(luigi);
-		auto& luigiShader = registry.get<ShaderComponent>(luigi); // Get the shader component
-		luigiDescriptorBuilder.add(0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT, 1, &luigiTexture.texture);
-		luigiShader.descriptorSetInfo =	luigiDescriptorBuilder.BuildDescriptorSet(vRenderer->getNumSwapchains());
-
-		//registry.emplace<PhysicsComponent>(luigi);
-		//registry.emplace<CollisionComponent>(luigi);
+		auto& luigiPhysics = registry.emplace<PhysicsComponent>(luigi);
+		luigiPhysics.velocity = Vec3(-1.0f, 0.0f, 0.0f);
+		luigiPhysics.useGravity = false;
+		// To see gravity instead, give an entity a PhysicsComponent and leave useGravity = true: it falls until y = -3.
 
 		{ // set 0 
 			DescriptorSetBuilder descriptorSetBuilder(vRenderer->getDevice()); // get the device from the renderer, and pass it to the descriptorSetBuilder constructor
@@ -88,8 +69,7 @@ bool Scene0::OnCreate() {
 			cameraDescriptorSetInfo = descriptorSetBuilder.BuildDescriptorSet(vRenderer->getNumSwapchains()); // build the descriptor set, and pass the number of swapchains to the builder
 		}
 
-		//actorDescriptorSetLayoutArray.push_back(cameraDescriptorSetInfo.descriptorSetLayout);
-		//actorDescriptorSetLayoutArray.push_back(actors[0]->getDescriptorSetInfo().descriptorSetLayout);
+		/// Pipeline layout: set 0 = camera/lights, set 1 = a texture. Every entity's descriptor set has the same layout, so Mario's layout stands in for all of them
 		actorDescriptorSetLayoutArray.push_back(cameraDescriptorSetInfo.descriptorSetLayout);
 		actorDescriptorSetLayoutArray.push_back(registry.get<ShaderComponent>(mario).descriptorSetInfo.descriptorSetLayout);
 
@@ -121,31 +101,24 @@ void Scene0::HandleEvents(const SDL_Event& sdlEvent) {
 }
 
 void Scene0::Update(const float deltaTime) {
-	static float elapsedTime = 0.0f;
-	elapsedTime += deltaTime;
 	rotation += 90.0f * deltaTime;
-	/*mario->SetRotation(rotation);
-	luigi->SetRotation(180);
-	for (Actor* actor : actors) {
-		actor->Update(deltaTime);
-	}*/
+	
+	// Spin Mario. Only the rotation is set here; the system below turns it into a model matrix.
+	registry.get<TransformComponent>(mario).rotationMatrix = MMath::rotate(rotation, Vec3(0, 1, 0)); // Rotate Mario around the Y-axis
+	PhysicsSystem::Update(registry, deltaTime);
+	TransformSystem::Update(registry, deltaTime); // physics integration + modelMatrix, in one place
 
-	auto& marioTransform = registry.get<TransformComponent>(mario);
-	marioTransform.rotationMatrix =	MMath::rotate(rotation, Vec3(0.0f, 1.0f, 0.0f));
-	auto view = registry.view<TransformComponent, PhysicsComponent>();
 
-	for (auto entity : view) {
-		auto& transform = view.get<TransformComponent>(entity);
-		auto& physics = view.get<PhysicsComponent>(entity);
-
-		transform.position += physics.velocity * deltaTime;
-		physics.velocity += physics.acceleration * deltaTime;
-
-		transform.modelMatrix = MMath::translate(transform.position) * transform.rotationMatrix;
+	std::set<std::pair<uint32_t, uint32_t>> contactsNow;
+	for (const CollisionPair& pair : CollisionSystem::Update(registry)) {
+		uint32_t a = static_cast<uint32_t>(entt::to_integral(pair.a));
+		uint32_t b = static_cast<uint32_t>(entt::to_integral(pair.b));
+		if (a > b) std::swap(a, b);
+		contactsNow.insert({ a, b });
 	}
-
-	marioTransform.rotationMatrix =	MMath::rotate(rotation, Vec3(0.0f, 1.0f, 0.0f));
-	TransformSystem::Update(registry, deltaTime);
+	for (const auto& c : contactsNow)    if (!activeContacts.count(c)) std::cout << "Collision STARTED: entities " << c.first << " and " << c.second << std::endl;
+	for (const auto& c : activeContacts) if (!contactsNow.count(c))    std::cout << "Collision ENDED:   entities " << c.first << " and " << c.second << std::endl;
+	activeContacts = contactsNow;
 }
 
 void Scene0::Render() const {
@@ -159,19 +132,16 @@ void Scene0::Render() const {
 		vRenderer->RecordCommandBuffers(Recording::START); // tell the commandBuffers (plural, keep that in mind) to start recording; Then send it a bunch of commands
 		vRenderer->BindPipeline(pipelineInfo.pipeline); // go bind the pipeline
 		vRenderer->BindDescriptorSet(pipelineInfo.pipelineLayout, cameraDescriptorSetInfo.descriptorSet, 0); // next go bind a descriptor set(s) to the pipeline layout; This is a vector of descriptor sets, so we can bind more than 1 at a time
-		/*for (Actor* actor : actors) {
-			actor->Render(vRenderer, pipelineInfo);
-		}*/
+		
+		// "Give me every entity that has a transform, a mesh and a shader component", then draw each one.
 		auto view = registry.view<TransformComponent, MeshComponent, ShaderComponent>();
 		for (auto entity : view) {
-			auto& transform = view.get<TransformComponent>(entity);
-			auto& mesh = view.get<MeshComponent>(entity);
-			auto& shader = view.get<ShaderComponent>(entity);
-			vRenderer->BindMesh(mesh.mesh);
-			vRenderer->BindDescriptorSet(pipelineInfo.pipelineLayout, shader.descriptorSetInfo.descriptorSet, 1);
-			vRenderer->SetPushConstant(pipelineInfo, transform.modelMatrix);
-			vRenderer->DrawIndexed(mesh.mesh);
+			Actor::Render(vRenderer, pipelineInfo,
+				view.get<TransformComponent>(entity),
+				view.get<MeshComponent>(entity),
+				view.get<ShaderComponent>(entity));
 		}
+
 		vRenderer->RecordCommandBuffers(Recording::STOP); // Then turn the recorder off and submit it
 		vRenderer->Render();
 		break;
@@ -197,28 +167,17 @@ void Scene0::OnDestroy() {
 	VulkanRenderer* vRenderer;
 	vRenderer = dynamic_cast<VulkanRenderer*>(renderer);
 	if (vRenderer) {
-		vkDeviceWaitIdle(vRenderer->getDevice());
+		vkDeviceWaitIdle(vRenderer->getDevice()); // make sure the GPU isn't still using anything
 		vRenderer->DestroyCommandBuffers();
 		vRenderer->DestroyPipeline(pipelineInfo);
-		/*for (Actor* actor : actors) {
-			actor->OnDestroy(vRenderer);
-			delete actor;
-		}
-		actors.clear();*/
-		// Destroy entity-specific shader resources
-		auto shaderView = registry.view<ShaderComponent>();
-
-		//for (auto entity : shaderView) {
-		//	auto& shader = shaderView.get<ShaderComponent>(entity);
-		//	vRenderer->DestroyDescriptorSet(shader.descriptorSetInfo);
-		//	vRenderer->DestroySampler2D(shader.texture);
-		//}
-
-		// Destroy entity-specific meshes
-		auto meshView = registry.view<MeshComponent>();
-		for (auto entity : meshView) {
-			auto& mesh = meshView.get<MeshComponent>(entity);
-			vRenderer->DestroyIndexedMesh(mesh.mesh);
+		
+		// Free every entity's GPU stuff BEFORE the registry is cleared (clear() only forgets the handles, it doesn't free them).
+		auto view = registry.view<TextureComponent, ShaderComponent, MeshComponent>();
+		for (auto entity : view) {
+			Actor::OnDestroy(vRenderer,
+				view.get<TextureComponent>(entity),
+				view.get<ShaderComponent>(entity),
+				view.get<MeshComponent>(entity));
 		}
 
 		// Remove all entities and their components
@@ -226,6 +185,8 @@ void Scene0::OnDestroy() {
 		vRenderer->DestroyDescriptorSet(cameraDescriptorSetInfo);
 		vRenderer->DestroyUBO(lights->getLightsUBO());
 		vRenderer->DestroyUBO(camera->getCameraUBO()); // dis
+		delete lights;
+		delete camera;
 	}
 
 

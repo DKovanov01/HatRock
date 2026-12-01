@@ -4,39 +4,25 @@
 #include "DescriptorSetBuilder.h"
 #include "VulkanRenderer.h"
 #include "CoreStructs.h"
+#include "TextureComponent.h"
+#include "MeshComponent.h"
+#include "ShaderComponent.h"
+#include "TransformComponent.h"
 
 using namespace MATH;
 
+// With ECS, the data lives in components (position, mesh, texture, descriptor set) stored in the registry.
+// "Actor" is now just a toolbox of functions that know how to do the Vulkan work for an entity's components.
+// There is no Actor object any more, so every function is static and is handed the components it needs.
 class Actor {
-private:
-	Vec3 pos;
-	Vec3 vel;
-	Vec3 accel;
-	Quaternion orientation;
-	Matrix4 modelMatrix;
-	Matrix4 rotationMatrix;
-
-	DescriptorSetInfo descriptorSetInfo;
-	//std::vector<BufferMemory> actorData;
-
-	IndexedVertexBuffer mesh;
-	Sampler2D texture;
-
 public:
-	bool OnCreate(VulkanRenderer* vRenderer);
-	void OnDestroy(VulkanRenderer* vRenderer);
+    // Build the descriptor set (the "which texture should the shader look at" note) for one entity.
+    static DescriptorSetInfo CreateDescriptorSet(VulkanRenderer* vRenderer, TextureComponent& texture);
 
-	void SetMesh(IndexedVertexBuffer mesh_);
-	void SetTexture(Sampler2D texture_);
+    // Draw one entity into the current frame.
+    static void Render(VulkanRenderer* vRenderer, const PipelineInfo& pipelineInfo, const TransformComponent& transform, const MeshComponent& mesh, const ShaderComponent& shader);
 
-	void SetPosition(Vec3 pos_);
-	void SetVelocity(Vec3 vel_);
-	void SetOrientation(Quaternion orientation_);
-	void SetRotation(float degrees);
+    // Give back everything this entity put on the GPU.
+    static void OnDestroy(VulkanRenderer* vRenderer, TextureComponent& texture, ShaderComponent& shader, MeshComponent& mesh);
 
-	//void setDescriptorSet(const DescriptorSetInfo descriptorSetInfo_) { descriptorSetInfo = descriptorSetInfo_; }
-	DescriptorSetInfo getDescriptorSetInfo() const { return descriptorSetInfo; }
-
-	void Update(float deltaTime);
-	void Render(VulkanRenderer* vRenderer, const PipelineInfo pipelineInfo);
 };

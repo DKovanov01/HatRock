@@ -1,60 +1,26 @@
 #include "Actor.h"
 
-void Actor::SetMesh(IndexedVertexBuffer mesh_) {
-    mesh = mesh_;
-}
-
-void Actor::SetTexture(Sampler2D texture_) {
-    texture = texture_;
-}
-
-void Actor::SetPosition(Vec3 pos_) {
-    pos = pos_;
-}
-
-void Actor::SetVelocity(Vec3 vel_) {
-    vel = vel_;
-}
-
-void Actor::SetOrientation(Quaternion orientation_) {
-    orientation = orientation_;
-}
-
-void Actor::SetRotation(float degrees) {
-    rotationMatrix = MMath::rotate(degrees, Vec3(0.0f, 1.0f, 0.0f));
-}
-
-bool Actor::OnCreate(VulkanRenderer* vRenderer) {
+// Same code as old Actor::OnCreate, but it works on a texture component instead of a member variable
+DescriptorSetInfo Actor::CreateDescriptorSet(VulkanRenderer* vRenderer, TextureComponent& texture) {
     DescriptorSetBuilder descriptorSetBuilder(vRenderer->getDevice());
-
-    //actorData = vRenderer->CreateUniformBuffers<ActorData>();
-    descriptorSetBuilder.add(0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT, 1, &texture); // &texture replaced actorData | VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER replaced by VK_SHADER_STAGE_VERTEX_BIT replaced by 
-
-    descriptorSetInfo = descriptorSetBuilder.BuildDescriptorSet(vRenderer->getNumSwapchains());
-
-    return true;
+    descriptorSetBuilder.add(0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT, 1, &texture.texture);
+    return descriptorSetBuilder.BuildDescriptorSet(vRenderer->getNumSwapchains());
 }
 
-void Actor::Update(float deltaTime) {
-    pos += vel * deltaTime;
-    vel += accel * deltaTime;
-
-    modelMatrix = MMath::translate(pos) * rotationMatrix;
+// Same four steps as your old Actor::Render, reading from components instead of members.
+void Actor::Render(VulkanRenderer* vRenderer, const PipelineInfo& pipelineInfo,
+    const TransformComponent& transform, const MeshComponent& mesh, const ShaderComponent& shader) {
+    vRenderer->BindMesh(mesh.mesh);                                                                         // what model
+    vRenderer->BindDescriptorSet(pipelineInfo.pipelineLayout, shader.descriptorSetInfo.descriptorSet, 1);   // what texture (set 1)
+    vRenderer->SetPushConstant(pipelineInfo, transform.modelMatrix);                                        // where it is
+    vRenderer->DrawIndexed(mesh.mesh);                                                                      // draw it
 }
 
-void Actor::Render(VulkanRenderer* vRenderer, const PipelineInfo pipelineInfo) {
-    vRenderer->BindMesh(mesh);
 
-    vRenderer->BindDescriptorSet(pipelineInfo.pipelineLayout, descriptorSetInfo.descriptorSet, 1);
-
-    vRenderer->SetPushConstant(pipelineInfo, modelMatrix);
-
-    vRenderer->DrawIndexed(mesh);
-}
-
-void Actor::OnDestroy(VulkanRenderer* vRenderer) {
-
-    vRenderer->DestroyDescriptorSet(descriptorSetInfo);
-    vRenderer->DestroySampler2D(texture);
-    vRenderer->DestroyIndexedMesh(mesh);
+// Note: registry.clear() does not do this for you. A component is just a little struct holding Vulkan handles; the GPU memory behind them has to be freed by hand or it leaks
+void Actor::OnDestroy(VulkanRenderer* vRenderer, TextureComponent& texture,
+    ShaderComponent& shader, MeshComponent& mesh) {
+    vRenderer->DestroyDescriptorSet(shader.descriptorSetInfo);
+    vRenderer->DestroySampler2D(texture.texture);
+    vRenderer->DestroyIndexedMesh(mesh.mesh);
 }
