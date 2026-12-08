@@ -50,12 +50,15 @@ bool Scene0::OnCreate() {
 		luigi = CreateActor(vRenderer, "./Assets/meshes/Mario.obj", "./Assets/textures/mario_mime.png", Vec3(2, 0, 0), 180.0f);
 
 		// Mario: a capsule standing upright (its two end balls are 0.8 above and below the origin).
-		registry.emplace<CollisionComponent>(mario);
-		registry.get<CollisionComponent>(mario) = CollisionComponent::MakeCapsule(0.5f, Vec3(0.0f, -0.8f, 0.0f), Vec3(0.0f, 0.8f, 0.0f));
+		//registry.emplace<CollisionComponent>(mario);
+		//registry.get<CollisionComponent>(mario) = CollisionComponent::MakeCapsule(0.5f, Vec3(0.0f, -0.8f, 0.0f), Vec3(0.0f, 0.8f, 0.0f));
 
-		// Luigi: a box (half-sizes: 0.6 wide, 1.2 tall, 0.4 deep).
-		registry.emplace<CollisionComponent>(luigi);
-		registry.get<CollisionComponent>(luigi) = CollisionComponent::MakeBox(Vec3(0.6f, 1.2f, 0.4f));
+		//// Luigi: a box (half-sizes: 0.6 wide, 1.2 tall, 0.4 deep).
+		//registry.emplace<CollisionComponent>(luigi);
+		//registry.get<CollisionComponent>(luigi) = CollisionComponent::MakeBox(Vec3(0.6f, 1.2f, 0.4f));
+
+		registry.emplace<CollisionComponent>(mario) = CollisionComponent::MakeSphere(0.4f);
+		registry.emplace<CollisionComponent>(luigi) = CollisionComponent::MakeSphere(0.4f);
 
 		auto& luigiPhysics = registry.emplace<PhysicsComponent>(luigi);
 		luigiPhysics.velocity = Vec3(-1.0f, 0.0f, 0.0f);
@@ -74,6 +77,16 @@ bool Scene0::OnCreate() {
 		actorDescriptorSetLayoutArray.push_back(registry.get<ShaderComponent>(mario).descriptorSetInfo.descriptorSetLayout);
 
 		pipelineInfo = vRenderer->CreateGraphicsPipeline(actorDescriptorSetLayoutArray, "./Shaders/multiPhong.vert.spv", "./Shaders/multiPhong.frag.spv"); // need to recompile these for assignment 1
+		//pipelineInfo = vRenderer->CreateGraphicsPipeline(actorDescriptorSetLayoutArray, "./Shaders/multiPhong.vert.spv", "./Shaders/multiPhong.frag.spv", nullptr, nullptr, nullptr, true, true);
+
+		debugSphereMesh = vRenderer->LoadModelIndexed("./Assets/meshes/Sphere.obj");
+		debugSphereBounds = ComputeObjBounds("./Assets/meshes/Sphere.obj");
+		std::cout << "Debug sphere mesh: centre (" << debugSphereBounds.centre.x << ", " << debugSphereBounds.centre.y << ", "
+			<< debugSphereBounds.centre.z << ")  radius " << debugSphereBounds.radius << std::endl;   // sanity check
+
+		// Camera set only (the debug shader needs nothing else). Wireframe ON, depth test OFF.
+		debugPipelineInfo = vRenderer->CreateGraphicsPipeline({ cameraDescriptorSetInfo.descriptorSetLayout },
+			"./Shaders/debug.vert.spv", "./Shaders/debug.frag.spv", nullptr, nullptr, nullptr, true, false);
 
 	}
 	break;
@@ -142,6 +155,24 @@ void Scene0::Render() const {
 				view.get<ShaderComponent>(entity));
 		}
 
+		if (drawColliders) {
+			vRenderer->BindPipeline(debugPipelineInfo.pipeline);
+			// Re-bind set 0 after changing pipeline (the debug layout only has set 0), to be safe.
+			vRenderer->BindDescriptorSet(debugPipelineInfo.pipelineLayout, cameraDescriptorSetInfo.descriptorSet, 0);
+
+			auto colliders = registry.view<TransformComponent, CollisionComponent>();
+			for (auto entity : colliders) {
+				// The SAME world-space shape the collision test uses: whatever you see here IS what collides.
+				Collision::WorldShape world = Collision::ToWorld(colliders.get<TransformComponent>(entity),
+					colliders.get<CollisionComponent>(entity));
+				// We only have a sphere mesh, so only sphere colliders are drawn; other shapes are skipped.
+				if (const auto* sphere = std::get_if<Collision::WorldSphere>(&world)) {
+					Actor::RenderDebugSphere(vRenderer, debugPipelineInfo, debugSphereMesh, debugSphereBounds,
+						sphere->centre, sphere->radius, Vec4(0.0f, 1.0f, 0.0f, 1.0f));   // green
+				}
+			}
+		}
+
 		vRenderer->RecordCommandBuffers(Recording::STOP); // Then turn the recorder off and submit it
 		vRenderer->Render();
 		break;
@@ -179,6 +210,9 @@ void Scene0::OnDestroy() {
 				view.get<ShaderComponent>(entity),
 				view.get<MeshComponent>(entity));
 		}
+
+		vRenderer->DestroyPipeline(debugPipelineInfo);
+		vRenderer->DestroyIndexedMesh(debugSphereMesh);
 
 		// Remove all entities and their components
 		registry.clear();

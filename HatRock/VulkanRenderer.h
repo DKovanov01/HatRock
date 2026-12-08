@@ -145,10 +145,13 @@ public:
 
 	/// See VulkanPipeline.cpp
 	PipelineInfo CreateGraphicsPipeline(std::vector<VkDescriptorSetLayout> descriptorSetLayoutArray, const char* vertFile, const char* fragFile,
-		const char* tessCtrlFile = nullptr, const char* tessEvalFile = nullptr, const char* geomFile = nullptr);
+		const char* tessCtrlFile = nullptr, const char* tessEvalFile = nullptr, const char* geomFile = nullptr, bool wireframe = false, bool depthTest = true);
 	void BindPipeline(VkPipeline pipeline);
 	void DestroyPipeline(PipelineInfo pipelineInfo);
 	static std::vector<char> readFile(const std::string& fileName);
+
+	// Wireframe
+	void SetDebugPushConstant(const PipelineInfo pipelineInfo, const Matrix4& modelMatrix_, const Vec4& colour);
 
 	/// See VulkanMesh.cpp
 	IndexedVertexBuffer LoadModelIndexed(const char* filename);

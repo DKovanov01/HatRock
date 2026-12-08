@@ -24,3 +24,17 @@ void Actor::OnDestroy(VulkanRenderer* vRenderer, TextureComponent& texture,
     vRenderer->DestroySampler2D(texture.texture);
     vRenderer->DestroyIndexedMesh(mesh.mesh);
 }
+
+void Actor::RenderDebugSphere(VulkanRenderer* vRenderer, const PipelineInfo& pipelineInfo,
+    const IndexedVertexBuffer& sphereMesh, const MeshBounds& bounds,
+    const Vec3& centre, float radius, const Vec4& colour) {
+    // How much to scale the model so its measured radius becomes the collision radius.
+    const float scale = radius / bounds.radius;
+
+    // Read right to left: (1) move the mesh's own centre to the origin, (2) scale it, (3) move it to the collider's centre.
+    Matrix4 model = MMath::translate(centre) * MMath::scale(scale, scale, scale) * MMath::translate(-bounds.centre);
+
+    vRenderer->BindMesh(sphereMesh);
+    vRenderer->SetDebugPushConstant(pipelineInfo, model, colour);
+    vRenderer->DrawIndexed(sphereMesh);
+}

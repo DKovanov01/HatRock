@@ -22,6 +22,8 @@
 
 #include "TransformSystem.h"
 
+#include "MeshBounds.h"
+
 #include <set>
 
 using namespace MATH;
@@ -52,6 +54,11 @@ private:
 	float rotation = 0.0f;
 
 	std::set<std::pair<uint32_t, uint32_t>> activeContacts;
+
+	IndexedVertexBuffer debugSphereMesh;      // the one sphere model, shared by every collider
+	MeshBounds          debugSphereBounds;    // its measured centre and radius
+	PipelineInfo        debugPipelineInfo;    // wireframe + flat colour + no depth test
+	bool                drawColliders = true; // flip to false to hide the wire spheres
 
 public:
 

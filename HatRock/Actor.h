@@ -8,6 +8,7 @@
 #include "MeshComponent.h"
 #include "ShaderComponent.h"
 #include "TransformComponent.h"
+#include "MeshBounds.h"
 
 using namespace MATH;
 
@@ -25,4 +26,7 @@ public:
     // Give back everything this entity put on the GPU.
     static void OnDestroy(VulkanRenderer* vRenderer, TextureComponent& texture, ShaderComponent& shader, MeshComponent& mesh);
 
+    static void RenderDebugSphere(VulkanRenderer* vRenderer, const PipelineInfo& pipelineInfo,
+        const IndexedVertexBuffer& sphereMesh, const MeshBounds& bounds,
+        const Vec3& centre, float radius, const Vec4& colour);
 };

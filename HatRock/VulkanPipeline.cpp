@@ -1,7 +1,7 @@
 #include "VulkanRenderer.h"
 
 PipelineInfo VulkanRenderer::CreateGraphicsPipeline(std::vector<VkDescriptorSetLayout> descriptorSetLayoutArray, const char* vertFile, const char* fragFile, // make a swap chain mumber of pipelines
-    const char* tessCtrlFile, const char* tessEvalFile, const char* geomFile) { // we get vert file, frag file, 2 tesselation and 1 geometry
+    const char* tessCtrlFile, const char* tessEvalFile, const char* geomFile, bool wireframe, bool depthTest) { // we get vert file, frag file, 2 tesselation and 1 geometry
     // right now the descriptorsetlayout doesn't have a & or *, so we're sending a temporary local variable. Scott is recommending, for assignment 2, tomake that into 
     // a vector of them. Make 1 set, put it into the vector, see if it runs. If it does, then we can have 2+;
 
@@ -125,9 +125,9 @@ PipelineInfo VulkanRenderer::CreateGraphicsPipeline(std::vector<VkDescriptorSetL
     rasterizer.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
     rasterizer.depthClampEnable = VK_FALSE;
     rasterizer.rasterizerDiscardEnable = VK_FALSE;
-    rasterizer.polygonMode = VK_POLYGON_MODE_FILL; //use all dots inside a polygon if there's a polygon | we actually take the polygons and fill them in
+    rasterizer.polygonMode = wireframe ? VK_POLYGON_MODE_LINE : VK_POLYGON_MODE_FILL; //use all dots inside a polygon if there's a polygon | we actually take the polygons and fill them in
     rasterizer.lineWidth = 1.0f; //how fat is the line? 1 for now. Don't touch.
-    rasterizer.cullMode = VK_CULL_MODE_BACK_BIT; //if it's pointing the wrong way, don't rasterize. Same as if it's pointing the wrong way, don't draw it. called backface culling. Turn that one bit on, saying this guy's going that way, the other guy is going the other way.
+    rasterizer.cullMode = wireframe ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT; //if it's pointing the wrong way, don't rasterize. Same as if it's pointing the wrong way, don't draw it. called backface culling. Turn that one bit on, saying this guy's going that way, the other guy is going the other way.
     rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE; //which way does the stuff draw? this way. Just because. always counter-clockwise, nobody knows why. 
     rasterizer.depthBiasEnable = VK_FALSE; //is how to blend multiple data sets for 1 pixel; make size of memory buffer the size of dots on screen for convenience
 
@@ -138,8 +138,8 @@ PipelineInfo VulkanRenderer::CreateGraphicsPipeline(std::vector<VkDescriptorSetL
 
     VkPipelineDepthStencilStateCreateInfo depthStencil{}; //regions I wanna draw into and ones I don't
     depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
-    depthStencil.depthTestEnable = VK_TRUE;
-    depthStencil.depthWriteEnable = VK_TRUE;
+    depthStencil.depthTestEnable = depthTest ? VK_TRUE : VK_FALSE;
+    depthStencil.depthWriteEnable = depthTest ? VK_TRUE : VK_FALSE;
     depthStencil.depthCompareOp = VK_COMPARE_OP_LESS;
     depthStencil.depthBoundsTestEnable = VK_FALSE;
     depthStencil.stencilTestEnable = VK_FALSE; //no
@@ -239,4 +239,18 @@ std::vector<char> VulkanRenderer::readFile(const std::string& filename) {
     file.read(buffer.data(), fileSize); // read the file into the buffer. buffer.data() returns a pointer to the underlying array of the vector, so we can read the whole file into this buffer.
     file.close();
     return buffer;
+}
+
+void VulkanRenderer::SetDebugPushConstant(const PipelineInfo pipelineInfo, const Matrix4& modelMatrix_, const Vec4& colour) {
+    ModelMatrixPushConst modelMatrixPushConst{};          // {} = start with everything zero (the normal matrix isn't used by the debug shader)
+    modelMatrixPushConst.modelMatrix = modelMatrix_;
+    modelMatrixPushConst.pad.x = colour.x;                // red
+    modelMatrixPushConst.pad.y = colour.y;                // green
+    modelMatrixPushConst.pad.z = colour.z;                // blue
+    modelMatrixPushConst.pad.w = colour.w;                // alpha (unused)
+
+    for (uint32_t i = 0; i < getNumSwapchains(); i++) {
+        vkCmdPushConstants(primaryCommandBuffer.commandBuffers[i], pipelineInfo.pipelineLayout,
+            VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(ModelMatrixPushConst), &modelMatrixPushConst);
+    }
 }
