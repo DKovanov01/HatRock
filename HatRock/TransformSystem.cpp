@@ -2,15 +2,14 @@
 #include "TransformComponent.h"
 #include <MMath.h>
 
-// Movement now lives in PhysicsSystem (which also does gravity). This system has ONE job: turn each entity's
-// position + rotation into its modelMatrix. The old commented-out physics block was removed on purpose:
-// leaving it active alongside PhysicsSystem would move everything twice per frame.
+// One job: turn each entity's position + rotation + scale into its modelMatrix.
+// Movement lives in PhysicsSystem. Read the product right to left: scale it, turn it, then move it.
 void TransformSystem::Update(entt::registry& registry, float deltaTime) {
 
     auto view = registry.view<TransformComponent>();
 
     for (auto entity : view) {
         auto& transform = view.get<TransformComponent>(entity);
-        transform.modelMatrix = MMath::translate(transform.position) * transform.rotationMatrix;
+        transform.modelMatrix = MMath::translate(transform.position) * transform.rotationMatrix * MMath::scale(transform.scale, transform.scale, transform.scale);
     }
 }

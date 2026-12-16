@@ -207,7 +207,7 @@ file(GLOB_RECURSE MATH_LIBRARY_SOURCES
 if(MATH_LIBRARY_SOURCES)
     add_library(MathLibrary STATIC
         ${MATH_LIBRARY_SOURCES}
-    )
+     "HatRock/Intercept.h")
 
     target_include_directories(MathLibrary
         PUBLIC
@@ -369,7 +369,7 @@ add_library(ImGui STATIC
 
     # Vulkan renderer backend
     "${IMGUI_ROOT}/backends/imgui_impl_vulkan.cpp"
-)
+ "HatRock/Intercept.h")
 
 add_library(ImGui::ImGui ALIAS ImGui)
 
@@ -412,7 +412,7 @@ list(REMOVE_ITEM HATROCK_SOURCES "${HATROCK_MAIN}")
 add_library(HatRockEngine STATIC
     ${HATROCK_SOURCES}
     ${HATROCK_HEADERS}
-)
+ "HatRock/Intercept.h")
 
 target_include_directories(HatRockEngine
     PUBLIC
@@ -482,7 +482,7 @@ source_group("HatRock\\Scene" FILES ${HATROCK_SCENE_FILES})
 
 add_executable(HatRock
     "${HATROCK_MAIN}"
-)
+ "HatRock/Intercept.h")
 
 target_link_libraries(HatRock
     PRIVATE HatRockEngine

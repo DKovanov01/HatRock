@@ -86,7 +86,7 @@ void SceneManager::GetEvents() {
 			isRunning = false;
 			return;
 		}
-		else if (sdlEvent.type == SDL_EVENT_KEY_DOWN) {
+		/*else if (sdlEvent.type == SDL_EVENT_KEY_DOWN) {
 			switch (sdlEvent.key.scancode) {
 			case SDL_SCANCODE_ESCAPE:
 			case SDL_SCANCODE_Q:
@@ -121,7 +121,7 @@ void SceneManager::GetEvents() {
 				BuildScene(SCENE0);
 				break;
 			}
-		}
+		}*/
 		if (currentScene == nullptr) {
 			Debug::FatalError("Failed to initialize Scene", __FILE__, __LINE__);
 			isRunning = false;

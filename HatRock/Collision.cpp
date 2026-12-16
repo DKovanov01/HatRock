@@ -5,7 +5,7 @@ namespace Collision {
 
     namespace {
 
-        // ---- small helper so std::visit can take a list of lambdas (C++17) ----
+        //  small helper so std::visit can take a list of lambdas 
         template<class... Ts> struct Overloaded : Ts... { using Ts::operator()...; };
         template<class... Ts> Overloaded(Ts...) -> Overloaded<Ts...>;
 
@@ -67,7 +67,7 @@ namespace Collision {
             Vec3 p[4];
             int  n = 0;
             void set(std::initializer_list<Vec3> pts) { n = 0; for (const Vec3& v : pts) p[n++] = v; }
-            void pushFront(const Vec3& v) {                       // newest point goes first
+            void pushFront(const Vec3& v) {// newest point goes first
                 for (int i = std::min(n, 3); i > 0; --i) p[i] = p[i - 1];
                 p[0] = v;
                 n = std::min(n + 1, 4);
@@ -112,10 +112,10 @@ namespace Collision {
                     return HandleLine(s, dir);
                 }
                 else if (SameDirection(abc, ao)) {
-                    dir = abc;                                    // origin is above the triangle
+                    dir = abc; // origin is above the triangle
                 }
                 else {
-                    s.set({ a, c, b });                           // origin is below: flip the triangle over
+                    s.set({ a, c, b }); // origin is below: flip the triangle over
                     dir = -abc;
                 }
             }
@@ -133,7 +133,7 @@ namespace Collision {
             if (SameDirection(abc, ao)) { s.set({ a, b, c }); return HandleTriangle(s, dir); }
             if (SameDirection(acd, ao)) { s.set({ a, c, d }); return HandleTriangle(s, dir); }
             if (SameDirection(adb, ao)) { s.set({ a, d, b }); return HandleTriangle(s, dir); }
-            return true;                                          // inside all four faces: overlap!
+            return true; // inside all four faces: overlap!
         }
 
         bool NextSimplex(Simplex& s, Vec3& dir) {
@@ -149,18 +149,20 @@ namespace Collision {
 
     // ----------------------------------------------------------------------------
     // Local shape + entity transform -> world shape
-    // "position + rotation * localPoint" slides and turns each local point into world space.
+    // "position + rotation * (scale * localPoint)" resizes, turns and moves each local point into world space.
+    // Scale is UNIFORM (one number), so radii and half-sizes simply get multiplied by it.
     // ----------------------------------------------------------------------------
     WorldShape ToWorld(const TransformComponent& t, const CollisionComponent& c) {
         Matrix3 R = Matrix3(t.rotationMatrix);     // just the turning part of the entity's transform
         Vec3 origin = t.position;
-        auto place = [&](const Vec3& local) -> Vec3 { return origin + R * local; };
+        const float s = t.scale;
+        auto place = [&](const Vec3& local) -> Vec3 { return origin + R * (s * local); };
 
         return std::visit(Overloaded{
-            [&](const SphereShape& s) -> WorldShape {
+            [&](const SphereShape& sh) -> WorldShape {
                 WorldSphere w;
-                w.centre = place(s.centre);
-                w.radius = s.radius;
+                w.centre = place(sh.centre);
+                w.radius = s * sh.radius;
                 return w;
             },
             [&](const BoxShape& b) -> WorldShape {
@@ -169,35 +171,45 @@ namespace Collision {
                 w.axis[0] = R * Vec3(1.0f, 0.0f, 0.0f);
                 w.axis[1] = R * Vec3(0.0f, 1.0f, 0.0f);
                 w.axis[2] = R * Vec3(0.0f, 0.0f, 1.0f);
-                w.half[0] = b.halfExtents.x;
-                w.half[1] = b.halfExtents.y;
-                w.half[2] = b.halfExtents.z;
+                w.half[0] = s * b.halfExtents.x;
+                w.half[1] = s * b.halfExtents.y;
+                w.half[2] = s * b.halfExtents.z;
                 return w;
             },
-            [&](const CapsuleShape& s) -> WorldShape {
+            [&](const CapsuleShape& sh) -> WorldShape {
                 WorldCapsule w;
-                w.a = place(s.capCentreA);
-                w.b = place(s.capCentreB);
-                w.radius = s.radius;
+                w.a = place(sh.capCentreA);
+                w.b = place(sh.capCentreB);
+                w.radius = s * sh.radius;
                 return w;
             },
-            [&](const CylinderShape& s) -> WorldShape {
+            [&](const CylinderShape& sh) -> WorldShape {
                 WorldCylinder w;
-                w.a = place(s.capCentreA);
-                w.b = place(s.capCentreB);
-                w.radius = s.radius;
+                w.a = place(sh.capCentreA);
+                w.b = place(sh.capCentreB);
+                w.radius = s * sh.radius;
                 return w;
             }
             }, c.shape);
     }
 
     bool Overlaps(const WorldShape& a, const WorldShape& b) {
-        Vec3 dir(1.0f, 0.0f, 0.0f);                           // any starting direction will do
+        // FAST PATH: two balls overlap exactly when their centres are closer than the two radii added together.
+        // (No need for the general search; most of this project's collisions are ball vs ball.)
+        if (const WorldSphere* sa = std::get_if<WorldSphere>(&a)) {
+            if (const WorldSphere* sb = std::get_if<WorldSphere>(&b)) {
+                const Vec3 d = sa->centre - sb->centre;
+                const float r = sa->radius + sb->radius;
+                return VMath::dot(d, d) <= r * r;
+            }
+        }
+
+        Vec3 dir(1.0f, 0.0f, 0.0f); // any starting direction will do
         Vec3 point = MinkowskiSupport(a, b, dir);
 
         Simplex simplex;
         simplex.pushFront(point);
-        dir = -point;                                         // aim back at the origin
+        dir = -point; // aim back at the origin
 
         for (int iteration = 0; iteration < 64; ++iteration) {
             // Aiming direction has collapsed to nothing: the origin is exactly on our little shape, so the shapes touch.
@@ -210,7 +222,7 @@ namespace Collision {
             simplex.pushFront(point);
             if (NextSimplex(simplex, dir)) return true;
         }
-        return false;                                         // never settled: treat as "not overlapping"
+        return false; // never settled: treat as "not overlapping"
     }
 
     bool Overlaps(const TransformComponent& ta, const CollisionComponent& ca,

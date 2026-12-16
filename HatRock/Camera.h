@@ -27,4 +27,8 @@ public:
     const std::vector<BufferMemory> getCameraUBO() { return cameraUBO; }
 
     //void SetAspectRatio(float aspectRatio, VulkanRenderer* renderer);
+
+    void SetView(const Matrix4& view_) { camera.viewMatrix = view_; }
+    void SetPerspective(float fovDegrees, float aspectRatio, float zNear, float zFar);
+    void UploadUBO(VulkanRenderer* vRenderer_);
 };

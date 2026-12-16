@@ -1,5 +1,5 @@
 #include "MeshBounds.h"
-#include "tiny_obj_loader.h"     // header only here: TINYOBJLOADER_IMPLEMENTATION is already defined in your renderer's mesh file
+#include "tiny_obj_loader.h" // header only here: TINYOBJLOADER_IMPLEMENTATION is already defined in your renderer's mesh file
 #include <cmath>
 #include <stdexcept>
 #include <string>

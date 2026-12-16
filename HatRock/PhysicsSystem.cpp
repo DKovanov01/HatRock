@@ -14,7 +14,7 @@ void PhysicsSystem::Update(entt::registry& registry, float deltaTime, const Phys
             totalAcceleration += world.gravity;
         }
 
-        // Speed changes first, THEN position moves using the new speed ("semi-implicit Euler").
+        // Speed changes first, then position moves using the new speed ("semi-implicit Euler").
         // It's a touch steadier than the other order, and costs nothing extra.
         physics.velocity += totalAcceleration * deltaTime;
         transform.position += physics.velocity * deltaTime;

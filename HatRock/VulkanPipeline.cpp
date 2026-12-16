@@ -187,8 +187,6 @@ PipelineInfo VulkanRenderer::CreateGraphicsPipeline(std::vector<VkDescriptorSetL
         throw std::runtime_error("failed to create pipeline layout!");
     } //this creates the pipelineLayout, which is a map of what the pipeline will look like. So this is the folder with all the forms stapled in it.
 
-
-
     VkGraphicsPipelineCreateInfo pipelineInfo{}; //we say this pipeline contains EVERYTHING we've been filling out
     pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO; // what type are we? VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, duh
     pipelineInfo.stageCount = shaderStages.size(); // That's the vector. We ask it how big it is, it says 2
